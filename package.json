@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-tiktok-scraper-ultimate",
-	"version": "0.5.2",
+	"version": "0.5.3",
 	"description": "This is a TikTok scraper that helps you extract video data. You can give it a list of TikTok URLs (like videos, user profiles, or hashtags) or just a list of keywords to search for.\n\nOne of the best features is that you get direct video URLs without the watermark.",
 	"keywords": [
 		"n8n-community-node-package",
