@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-tiktok-scraper-ultimate",
-	"version": "0.6.1",
+	"version": "0.6.2",
 	"description": "Scrape TikTok profiles, videos, and hashtags to extract key data. Use search queries or direct URLs to gather post details, shares, hearts, followers, music data, and user info.",
 	"keywords": [
 		"n8n-community-node-package",
