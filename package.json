@@ -29,7 +29,8 @@
 		"lint:fix": "n8n-node lint --fix",
 		"merge:api": "npx openapi-merge-cli --config ./openapi.config.json",
 		"test": "WEBHOOK_URL=https://localhost:5678 jest --config jest.config.js",
-		"create-actor-app": "npx tsx scripts/cli.ts"
+		"create-actor-app": "npx tsx scripts/cli.ts",
+		"release": "n8n-node release"
 	},
 	"files": [
 		"dist"
@@ -63,5 +64,12 @@
 		"ts-jest": "^29.3.2",
 		"typescript": "5.9.2"
 	},
-	"homepage": "https://apify.com/novi/tiktok-scraper-ultimate?fpr=7hce1m"
+	"homepage": "https://apify.com/novi/tiktok-scraper-ultimate?fpr=7hce1m",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/novii-dev/n8n-node-tiktok-scraper-ultimate.git"
+	},
+	"bugs": {
+		"url": "https://apify.com/novi/tiktok-scraper-ultimate/issues"
+	}
 }
