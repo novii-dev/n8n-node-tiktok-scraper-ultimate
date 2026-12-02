@@ -36,25 +36,28 @@ export async function createActorAppSchemaForN8n(client: ApifyClient, actor: Act
 	const n8nFields = convertApifyToN8n(inputSchema);
 	console.log(`${chalk.green('✔')} Converted input schema to n8n node properties`);
 
-	return n8nFields as INodeProperties[];
+	return { properties: n8nFields as INodeProperties[], inputSchema };
 }
 
 export function convertApifyToN8n(apifySchema: ApifyInputSchema): INodeProperties[] {
     const n8nParameters: INodeProperties[] = [];
     const requiredFields = apifySchema.required || [];
 
-    for (const [key, field] of Object.entries(apifySchema.properties || {})) {
+    for (const [key, field] of getVisibleFields(apifySchema)) {
         const typeProps = getPropsForTypeN8n(field);
+        const placeholder = getPlaceholder(field, typeProps.type);
 
+        // Only the schema `default` becomes the n8n default for source fields (strings, lists, JSON).
+        // `prefill` is an example value, so it is shown as a placeholder and never sent to the Actor.
         const n8nField: INodeProperties = {
             displayName: field.title || key,
             name: key,
             description: field.description || '',
             required: requiredFields.includes(key),
-            // prefer explicit default from schema, else prefill, else ''
             default: typeProps.type === 'json'
-                ? (field.default ? JSON.stringify(field.default) : field.prefill ?? '')
-                : field.default ?? field.prefill ?? '',
+                ? (field.default !== undefined ? JSON.stringify(field.default) : '')
+                : field.default ?? '',
+            ...(placeholder ? { placeholder } : {}),
             ...typeProps,
         };
 
@@ -62,6 +65,49 @@ export function convertApifyToN8n(apifySchema: ApifyInputSchema): INodePropertie
     }
 
     return n8nParameters;
+}
+
+/**
+ * Fields shown in the node. Hidden fields and fields in a "Legacy" input section are skipped,
+ * unless KEEP_LEGACY_FIELDS=1 (for nodes whose existing workflows may still use them).
+ */
+function getVisibleFields(apifySchema: ApifyInputSchema): [string, ApifyInputField][] {
+    const keepLegacy = process.env.KEEP_LEGACY_FIELDS === '1';
+    let section = '';
+    const visible: [string, ApifyInputField][] = [];
+    for (const [key, field] of Object.entries(apifySchema.properties || {})) {
+        section = field.sectionCaption ?? section;
+        if (field.editor === 'hidden') continue;
+        if (!keepLegacy && /legacy/i.test(section)) continue;
+        visible.push([key, field]);
+    }
+    return visible;
+}
+
+/**
+ * Number fields without a schema default or prefill are sent only when the user sets them,
+ * so an untouched field never overrides the Actor's own behaviour with 0.
+ */
+export function getOptionalNumberFields(apifySchema: ApifyInputSchema): Set<string> {
+    const names = Object.entries(apifySchema.properties || {})
+        .filter(([, field]) => ['integer', 'number'].includes(field.type))
+        .filter(([, field]) => field.default === undefined && field.prefill === undefined)
+        .map(([key]) => key);
+    return new Set(names);
+}
+
+function getListItemPlaceholder(field: ApifyInputField, key?: string): { placeholder?: string } {
+    const first = Array.isArray(field.prefill) ? field.prefill[0] : undefined;
+    const value = key && first && typeof first === 'object' ? first[key] : first;
+    return typeof value === 'string' ? { placeholder: value } : {};
+}
+
+function getPlaceholder(field: ApifyInputField, type: INodeProperties['type']): string | undefined {
+    const example = field.prefill ?? field.example;
+    if (example === undefined || example === null) return undefined;
+    if (type === 'json') return JSON.stringify(example);
+    if (type === 'string' && typeof example === 'string') return example;
+    return undefined;
 }
 
 function getPropsForTypeN8n(field: ApifyInputField): Partial<INodeProperties> & { type: INodeProperties['type'] } {
@@ -78,17 +124,17 @@ function getPropsForTypeN8n(field: ApifyInputField): Partial<INodeProperties> & 
                         value,
                     });
                 });
-                return { type: 'options', options };
+                return { type: 'options', options, default: field.default ?? field.prefill ?? '' };
             }
             if (field.editor === 'datepicker') {
-                return { type: 'dateTime' };
+                return { type: 'string', placeholder: 'YYYY-MM-DD' };
             }
             return { type: 'string' };
 
         case 'integer':
             return {
                 type: 'number',
-                default: field.default ?? 0,
+                default: field.default ?? field.prefill ?? 0,
                 typeOptions: {
                     ...(field.minimum !== undefined ? { minValue: field.minimum } : {}),
                     ...(field.maximum !== undefined ? { maxValue: field.maximum } : {}),
@@ -98,7 +144,7 @@ function getPropsForTypeN8n(field: ApifyInputField): Partial<INodeProperties> & 
         case 'number':
             return {
                 type: 'number',
-                default: field.default ?? 0,
+                default: field.default ?? field.prefill ?? 0,
                 typeOptions: {
                     ...(field.minimum !== undefined ? { minValue: field.minimum } : {}),
                     ...(field.maximum !== undefined ? { maxValue: field.maximum } : {}),
@@ -108,7 +154,7 @@ function getPropsForTypeN8n(field: ApifyInputField): Partial<INodeProperties> & 
         case 'boolean':
             return {
                 type: 'boolean',
-                default: field.default ?? false,
+                default: field.default ?? field.prefill ?? false,
             };
 
         case 'array':
@@ -130,6 +176,7 @@ function getPropsForTypeN8n(field: ApifyInputField): Partial<INodeProperties> & 
                                     name: 'url',
                                     type: 'string',
                                     default: '',
+                                    ...getListItemPlaceholder(field, 'url'),
                                 },
                             ],
                         },
@@ -151,6 +198,7 @@ function getPropsForTypeN8n(field: ApifyInputField): Partial<INodeProperties> & 
                                     name: 'value',
                                     type: 'string',
                                     default: '',
+                                    ...getListItemPlaceholder(field),
                                 },
                             ],
                         },
@@ -215,7 +263,7 @@ function getPropsForTypeN8n(field: ApifyInputField): Partial<INodeProperties> & 
 /**
  * Build parameter assignments for buildActorInput function in properties.ts template
  */
-function buildParameterAssignments(properties: INodeProperties[]): {
+function buildParameterAssignments(properties: INodeProperties[], optionalNumbers: Set<string>): {
     paramAssignments: string[];
     specialCases: string[];
 } {
@@ -244,12 +292,15 @@ function buildParameterAssignments(properties: INodeProperties[]): {
             // Generate inline logic for JSON types with error handling
             paramAssignments.push(`${comment}
 		...getJsonParam(context, '${prop.name}', itemIndex),`);
+        } else if (prop.type === 'number' && optionalNumbers.has(prop.name)) {
+            paramAssignments.push(`${comment}
+		...getOptionalNumberParam(context, '${prop.name}', itemIndex),`);
         } else if (prop.type === 'number') {
             // Number types are always directly assigned
             paramAssignments.push(
                 `${comment}\n		${prop.name}: context.getNodeParameter('${prop.name}', itemIndex),`
             );
-        } else if (prop.type === 'dateTime' || (prop.type === 'string' && !prop.required)) {
+        } else if (prop.type === 'dateTime' || (['string', 'options'].includes(prop.type) && !prop.required)) {
             // For optional dateTime and string fields, only include if not empty
             paramAssignments.push(`${comment}
 		...getOptionalParam(context, '${prop.name}', itemIndex),`);
@@ -277,7 +328,7 @@ export async function generateActorResources(
     TARGET_CLASS_NAME: string
 ) {
     console.log('⚙️  Fetching properties from Actor input schema...');
-    const properties = (await createActorAppSchemaForN8n(client, actor)) as INodeProperties[];
+    const { properties, inputSchema } = await createActorAppSchemaForN8n(client, actor);
 
     // --- Load templates ---
     const templatesDir = path.resolve('./scripts/functionTemplates');
@@ -285,12 +336,12 @@ export async function generateActorResources(
     const executeTemplate = fs.readFileSync(path.join(templatesDir, 'execute.ts.tpl'), 'utf-8');
 
     // --- Generate parameter assignments (now includes inline comments) ---
-    const { paramAssignments } = buildParameterAssignments(properties);
+    const { paramAssignments } = buildParameterAssignments(properties, getOptionalNumberFields(inputSchema));
 
     // --- Generate properties.ts ---
     const propsWithDisplayOptions = properties.map((prop) => ({ ...prop }));
     const propsJson = JSON.stringify(propsWithDisplayOptions, null, 2);
-    const newPropsContent = propertiesTemplate
+    const newPropsContent = keepUsedHelpers(propertiesTemplate, paramAssignments.join('\n'))
         .replace('{{PROPERTIES_JSON}}', propsJson)
         .replace('{{PARAM_ASSIGNMENTS}}', paramAssignments.join('\n'));
 
@@ -307,4 +358,16 @@ export async function generateActorResources(
         fs.writeFileSync(filePath, newExecuteContent, 'utf-8');
         console.log(`✅ Updated execute function in ${filePath}`);
     }
+}
+
+/**
+ * Drop the helper functions (wrapped in `// <helper:name>` markers) that no generated
+ * assignment calls, so the compiled node has no unused functions.
+ */
+function keepUsedHelpers(template: string, assignments: string): string {
+    const pruned = template.replace(
+        /\/\/ <helper:(\w+)>\n([\s\S]*?)\/\/ <\/helper>\n/g,
+        (_match, name: string, body: string) => (assignments.includes(`${name}(`) ? body : ''),
+    );
+    return pruned.includes('new NodeOperationError') ? pruned : pruned.replace(', NodeOperationError }', ' }');
 }

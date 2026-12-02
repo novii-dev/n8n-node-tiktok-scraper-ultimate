@@ -1,249 +1,170 @@
-# n8n Node - Apify TikTok Scraper
+# n8n node: Ultimate TikTok Scraper (no-limit)
 
-This is an n8n community node that helps you extract TikTok video data directly within your workflows. You can provide it with a list of TikTok URLs (like videos, user profiles, or hashtags) or just a list of keywords to search for.
+Scrape TikTok profiles, videos, and hashtags to extract key data. Use search queries or direct URLs to gather post details, shares, hearts, followers, music data, and user info.
 
-One of the best features is that you get direct video URLs **without the watermark**. You also **don't need to pay for proxies**, which saves you money.
-
-[Apify](https://apify.com?fpr=7hce1m) is a platform for building, deploying, and publishing web automation tools called Actors, while [n8n](https://n8n.io/) is a fair-code licensed workflow automation platform that connects various services and APIs.
-
----
-
-## Table of Contents
-
-- [Features](#features)
-- [Installation](#installation)
-- [Credentials](#credentials)
-- [Node Parameters](#node-parameters)
-- [Input Examples](#input-examples)
-- [Output Examples](#output-examples)
-- [Limitations](#limitations)
-- [Ethical Use and Data Practices](#ethical-use-and-data-practices)
-- [Support & Updates](#support--updates)
-
----
-
-## Features
-
-* **Flexible Scraping:** Scrape data using a list of URLs (supports Video, User, Hashtag, Music, and Search links).
-* **Keyword Search:** Search for new videos using a list of keywords.
-* **Advanced Filtering:** Filter searches by date (like "This Week" or "This Month") or by a specific 2-letter country/region code.
-* **Sorting Options:** Sort search results by "Most Liked," "Most Recent," or "Relevance."
-* **Proxy-Free:** Runs without needing separate proxies.
-* **Custom Formatting:** (Advanced) Use your own JavaScript code to reformat the output data.
-* **Public Data Only:** Safely extracts only publicly available data.
-* **n8n Native:** Seamlessly integrate the scraped results into your n8n pipelines, databases, or AI agents.
-
----
+This community node runs the [Ultimate TikTok Scraper (no-limit)](https://apify.com/novi/tiktok-scraper-ultimate?fpr=7hce1m) Actor on [Apify](https://apify.com?fpr=7hce1m) and
+returns its results to your workflow, one n8n item per result. It also works as a tool for the n8n
+AI Agent.
 
 ## Installation
 
-Follow the installation steps in n8n:
+1. In n8n, go to **Settings > Community Nodes**.
+2. Select **Install**, enter `n8n-nodes-tiktok-scraper-ultimate` and confirm.
 
-1. Go to **Settings > Community Nodes**.
-2. Select **Install**.
-3. Enter `n8n-nodes-apify-tiktok-scraper` (or the specific npm package name you published).
-4. Agree to the risks of installing community nodes and click **Install**.
-
-To install n8n community nodes in Docker environments, you can also run:
-```bash
-npm install n8n-nodes-apify-tiktok-scraper
-
-```
-
----
+For self-hosted n8n you can also run `npm install n8n-nodes-tiktok-scraper-ultimate` in your n8n custom nodes folder.
+See the [n8n community nodes docs](https://docs.n8n.io/integrations/community-nodes/installation/).
 
 ## Credentials
 
-To use this node, you need an **Apify API Token**:
+You need an [Apify account](https://console.apify.com/sign-up?fpr=7hce1m). In the node, pick one of:
 
-1. Sign in to your [Apify account](https://console.apify.com?fpr=7hce1m).
-2. Go to **Settings > Integrations**.
-3. Copy your personal API token.
-4. In n8n, add a new credential for **Apify API**, and paste your token.
+- **API Key**: paste your token from [Apify Console > Settings > API & Integrations](https://console.apify.com/settings/integrations).
+- **OAuth2**: sign in with Apify (n8n cloud).
 
----
+The Actor is billed to your Apify account. See the pricing on the [Actor page](https://apify.com/novi/tiktok-scraper-ultimate?fpr=7hce1m).
 
-## Node Parameters
+## Parameters
 
-Here is a breakdown of the settings you can configure directly in the n8n node interface.
+Only the fields you fill in are sent to the Actor; empty fields use the Actor's own defaults.
 
-| Parameter | Type | Description |
-| --- | --- | --- |
-| **`startUrls`** | Array (of strings) | Paste the TikTok URLs you want to scrape. You can mix video links, user profiles (`@user`), hashtag pages, etc. |
-| **`maxItems`** | Number | The maximum number of results you want to get back. (Default is 1000). |
-| **`keywords`** | Array (of strings) | (Optional) A list of search terms. Use this to run new searches instead of scraping specific URLs. |
-| **`dateRange`** | String | (Search only) A time filter for your keyword search (e.g., "WEEK," "MONTH"). Default is "ALL_TIME". |
-| **`location`** | String | (Search only) A 2-letter country code (like "US" or "GB") to get results from that region. Default is "US". |
-| **`sortType`** | String | (Search only) How to sort your search results. Options are "RELEVANCE" (Default), "MOST_LIKED," or "MOST_RECENT." |
-| **`customMapFunction`** | String | (Advanced) Lets you write a bit of JavaScript code to change the output data for every single item. |
-| **`includeSearchKeywords`** | Boolean | (Advanced) If you check this, the final results will include a field showing which keyword was used to find that item. |
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| **Start URLs**<br>`startUrls` | List |  | Paste the TikTok URLs, and get the results immediately. Video, User, Search, User search, Tag, Music and Place are supported. |
+| **Maximum number of items on output**<br>`maxItems` | Number | `20` | Maximum number of items that you want as output. Min: 20. Default: 200 |
+| **Search Keywords**<br>`keywords` | List |  | Search keywords/terms you want to search from TikTok. |
+| **Date Range (Only works in Search)**<br>`dateRange` | Option | `Default` | Date range for search. It uses the standard date filtering of TikTok search. |
+| **Location / Region**<br>`location` | Option | `United States of America (the)` | Enables the actor to retrieve the results from that specific region/location, given by an ISO 3166-1 alpha-2 country code. |
+| **Sort Type**<br>`sortType` | Option | `DEFAULT` | Sort type for search. |
+| **Custom map function**<br>`customMapFunction` | Text |  | Function that takes each of the objects as argument and returns data that will be mapped by the function itself. This function is not intended for filtering, please don't use it for filtering purposes or you will get banned automatically. |
+| **Include Search Keywords**<br>`includeSearchKeywords` | Boolean | `false` | If selected, a field will be added to each video with the search keyword that was used to find it. |
+| **Output format**<br>`outputFormat` | Option | `Raw` | raw: full TikTok object. clean: flat object with computed metrics (engagement rate, views per hour, save-to-like ratio). ai: smallest, made for LLMs. customMapFunction receives the formatted item. |
+| **Include transcript (add-on)**<br>`includeTranscript` | Boolean | `false` | Adds transcriptText, transcriptLanguage and transcriptSegments from the native TikTok captions. Charged only for videos that have captions. |
+| **Transcript language**<br>`transcriptLanguage` | Text |  | Preferred caption language code, e.g. en. Falls back to the original captions. |
+| **Comments per video**<br>`commentsPerPost` | Number | `0` | Adds a comments array to each video. Every comment and reply is charged as one result. |
+| **Replies per comment**<br>`maxRepliesPerComment` | Number | `0` | Adds replies to each comment. Needs commentsPerPost. |
+| **Download videos (add-on)**<br>`downloadVideos` | Boolean | `false` | Saves the MP4 without watermark to a key-value store and adds its URL to media.videoUrl. |
+| **Download covers (add-on)**<br>`downloadCovers` | Boolean | `false` | Saves the cover image to a key-value store and adds its URL to media.coverUrl. |
+| **Media key-value store name**<br>`mediaKvStoreName` | Text |  | Named key-value store for downloaded files. Empty: the default store of the run, which Apify deletes after the retention period. |
+| **Exclude pinned posts**<br>`excludePinnedPosts` | Boolean | `false` | Skip pinned posts on profiles. |
+| **Published after**<br>`oldestPostDateUnified` | Text |  | YYYY-MM-DD, ISO date-time, or a number of days (1 = today, UTC). |
+| **Published before**<br>`newestPostDate` | Text |  | YYYY-MM-DD (inclusive, UTC), ISO date-time, or a number of days. |
+| **Minimum likes**<br>`leastDiggs` | Number | `0` | Keep videos with at least this many likes. |
+| **Maximum likes**<br>`mostDiggs` | Number | `0` | Keep videos with fewer likes than this number. |
+| **Only AI-generated**<br>`onlyAiGenerated` | Boolean | `false` | Keep videos labeled by TikTok as AI-generated. |
+| **Max scanned items**<br>`maxScanItems` | Number | `0` | With filters, stop after scanning this many items per URL or keyword. Default: 5 x maxItems, at least 300. |
+| **Search type**<br>`searchType` | Option |  | What the keywords search for. |
+| **Follower range**<br>`followerRange` | Option | `Default` | User search only. |
+| **Profile type**<br>`profileType` | Option | `Default` | User search only. |
+| **Search field**<br>`searchField` | Option | `Default` | User search only. |
+| **Include error items**<br>`includeErrorItems` | Boolean | `false` | Also push failed inputs to the dataset as { isError, errorCode, errorMessage, inputType, input }. Not charged. They are always saved in the ERRORS record. |
+| **Proxy URL**<br>`proxyUrl` | Text |  | Optional. Use it when TikTok only shows content to visitors from a specific country (e.g. trending videos from the home page URL for some regions, or region-restricted videos). Format: http://username:password@host:port (http, https, socks4 or socks5). Supported providers: Bright Data, Oxylabs, Deco |
 
----
+## Output example
 
-## Input Examples
-
-Here are a couple of ways to configure the node parameters depending on your use case:
-
-**1. Scraping a list of different URLs**
+Each dataset item becomes one n8n item. A shortened example (the real items have more fields):
 
 ```json
 {
-  "startUrls": [
-    "[https://www.tiktok.com/@billieeilish/video/7050551461734042926](https://www.tiktok.com/@billieeilish/video/7050551461734042926)",
-    "[https://www.tiktok.com/@gordonramsayofficial](https://www.tiktok.com/@gordonramsayofficial)",
-    "[https://www.tiktok.com/search?q=Recipes](https://www.tiktok.com/search?q=Recipes)",
-    "[https://www.tiktok.com/tag/duet](https://www.tiktok.com/tag/duet)"
+  "added_sound_music_info": {
+    "album": "",
+    "allow_offline_music_to_detail_page": false,
+    "artists": [],
+    "audition_duration": 65,
+    "author": "Tuti Ganteng",
+    "author_deleted": false,
+    "author_position": null,
+    "avatar_medium": {}
+  },
+  "ai_remix_info": {
+    "has_entrance": false
+  },
+  "aigc_info": {
+    "aigc_label_type": 2,
+    "created_by_ai": true
+  },
+  "anchors": null,
+  "anchors_extras": "",
+  "animated_image_info": {
+    "effect": 0,
+    "type": 0
+  },
+  "author": {
+    "accept_private_policy": false,
+    "account_labels": null,
+    "ad_cover_url": null,
+    "advance_feature_item_order": null,
+    "advanced_feature_info": null,
+    "authority_status": 0,
+    "avatar_168x168": {},
+    "avatar_300x300": {}
+  },
+  "author_enable_visual_search": true,
+  "author_user_id": 7270169308221801000,
+  "aweme_acl": {
+    "download_general": {},
+    "download_mask_panel": {},
+    "platform_list": null,
+    "press_action_list": null,
+    "share_action_list": null,
+    "share_general": {},
+    "share_list_status": 0
+  },
+  "aweme_id": "7713488704232312095",
+  "aweme_type": 0,
+  "banners": [
+    {}
   ],
-  "maxItems": 1000
-}
-
-```
-
-**2. Running a new keyword search**
-
-```json
-{
-  "keywords": [
-    "Artificial Intelligence",
-    "podcast"
+  "behind_the_song_music_ids": null,
+  "behind_the_song_video_music_ids": null,
+  "bodydance_score": 0,
+  "bottom_products": null,
+  "branded_content_accounts": null,
+  "c2pa_info": {
+    "aigc_src": "",
+    "c2pa_extra_data": "{\"aigc_percentage_type\":0,\"has_invisible_watermark\":2,\"generate_server_task_id\":[]}",
+    "dedup_err": "49, 0",
+    "dedup_src": "",
+    "is_capcut": false,
+    "is_tiktok": false,
+    "total_audio": 0,
+    "total_err": 0
+  },
+  "cc_template_info": {
+    "author_name": "",
+    "clip_count": 0,
+    "desc": "",
+    "duration_milliseconds": 0,
+    "related_music_id": "",
+    "template_id": ""
+  },
+  "cha_list": [
+    {}
   ],
-  "maxItems": 500,
-  "dateRange": "WEEK",
-  "location": "GB",
-  "sortType": "MOST_LIKED"
-}
-
-```
-
----
-
-## Output Examples
-
-The node outputs an array of JSON objects containing highly detailed metadata about each TikTok video, including author info, music details, and direct video URLs.
-
-<details>
-<summary><strong>Click to expand full JSON output example</strong></summary>
-
-```json
-[
-  {
-    "added_sound_music_info": {
-      "album": "",
-      "artists": [],
-      "audition_duration": 54,
-      "author": "VTV Giai Tri Official",
-      "author_deleted": false,
-      "author_position": null,
-      "avatar_medium": {
-        "height": 720,
-        "uri": "tos-alisg-avt-0068/e58bf19abf1c1badb25233ebb772283d",
-        "url_list": [
-          "[https://p16-sign-sg.tiktokcdn.com/aweme/720x720/tos-alisg-avt-0068/e58bf19abf1c1badb25233ebb772283d.webp?x-expires=1683439200&x-signature=Nq4qV8EaKGCuXuy1BNauD7klTH0%3D](https://p16-sign-sg.tiktokcdn.com/aweme/720x720/tos-alisg-avt-0068/e58bf19abf1c1badb25233ebb772283d.webp?x-expires=1683439200&x-signature=Nq4qV8EaKGCuXuy1BNauD7klTH0%3D)"
-        ],
-        "width": 720
-      },
-      "id": 7229168247013182210,
-      "is_original_sound": true,
-      "owner_handle": "vtvgiaitriofficial",
-      "owner_nickname": "VTV Giai Tri Official",
-      "play_url": {
-        "url_list": [
-          "[https://sf16-ies-music-sg.tiktokcdn.com/obj/tiktok-obj/7229168238650166018.mp3](https://sf16-ies-music-sg.tiktokcdn.com/obj/tiktok-obj/7229168238650166018.mp3)"
-        ]
-      },
-      "title": "original sound - vtvgiaitriofficial",
-      "video_duration": 54
-    },
-    "author": {
-      "avatar_larger": {
-        "url_list": [
-          "[https://p16-sign-sg.tiktokcdn.com/aweme/1080x1080/tos-alisg-avt-0068/e58bf19abf1c1badb25233ebb772283d.webp?x-expires=1683439200&x-signature=y9%2Fv5Fnzgc6JHvd%2Fu7gW2Pvz6L4%3D](https://p16-sign-sg.tiktokcdn.com/aweme/1080x1080/tos-alisg-avt-0068/e58bf19abf1c1badb25233ebb772283d.webp?x-expires=1683439200&x-signature=y9%2Fv5Fnzgc6JHvd%2Fu7gW2Pvz6L4%3D)"
-        ]
-      },
-      "nickname": "VTV Giai Tri Official",
-      "region": "VN",
-      "signature": "Mời các bạn tải ứng dụng VTV GiảiTrí để xem trọn bộ phim hay độc quyền",
-      "uid": "6812490744957256705",
-      "unique_id": "vtvgiaitriofficial",
-      "youtube_channel_title": "VTV Giải Trí Official"
-    },
-    "aweme_id": "7229167805625847041",
-    "create_time": 1683171893,
-    "desc": "Cô chủ trọ cho thuê căn phòng hết nước chấm thật #Cuocdoivandepsao",
-    "desc_language": "vi",
-    "statistics": {
-      "aweme_id": "7229167805625847041",
-      "collect_count": 743,
-      "comment_count": 183,
-      "digg_count": 25006,
-      "download_count": 0,
-      "forward_count": 0,
-      "play_count": 585709,
-      "share_count": 492
-    },
-    "video": {
-      "download_addr": {
-        "url_list": [
-          "[https://api16-normal-useast5.us.tiktokv.com/aweme/v1/play/?video_id=v10025g50000ch9ik0jc77ub16qqnnjg&line=0&watermark=1&logo_name=tiktok&source=CHALLENGE_AWEME&file_id=4cc18e0ff955435b9d5053115ce43db9](https://api16-normal-useast5.us.tiktokv.com/aweme/v1/play/?video_id=v10025g50000ch9ik0jc77ub16qqnnjg&line=0&watermark=1&logo_name=tiktok&source=CHALLENGE_AWEME&file_id=4cc18e0ff955435b9d5053115ce43db9)"
-        ]
-      },
-      "duration": 54635,
-      "has_watermark": true,
-      "height": 1024,
-      "play_addr": {
-        "url_list": [
-          "[https://api16-normal-useast5.us.tiktokv.com/aweme/v1/play/?video_id=v10025g50000ch9ik0jc77ub16qqnnjg&line=0&is_play_url=1&source=PackSourceEnum_CHALLENGE_AWEME&file_id=2eb4abf9ef5d4ad9b2baae36fe2dfe97](https://api16-normal-useast5.us.tiktokv.com/aweme/v1/play/?video_id=v10025g50000ch9ik0jc77ub16qqnnjg&line=0&is_play_url=1&source=PackSourceEnum_CHALLENGE_AWEME&file_id=2eb4abf9ef5d4ad9b2baae36fe2dfe97)"
-        ]
-      },
-      "width": 576
-    }
+  "challenge_position": null,
+  "cmt_swt": false,
+  "collect_stat": 0,
+  "comment_at_tako_info": {
+    "show_tako_account": 0
   }
-]
-
+}
 ```
 
-</details>
+## How it works
 
-*Note: The actual output contains significantly more data fields for each item.*
+The node starts a run of the Actor with your parameters, waits for it to finish, and returns the
+items of the run's dataset. If the run fails without producing any items, the node throws an error
+with the run's status message (enable **Continue On Fail** to keep the workflow going).
 
----
+## Changelog
 
-## Limitations
+- **0.6.0** (2026-12-02): all current Actor input fields; one n8n item per result (before, a single item with the results under keys "0", "1", ...); the Actor's example (prefill) values are no longer added to your input; failed runs now raise a clear error.
 
-* This scraper only gets public data. It cannot access private accounts or data that isn't public.
-* It doesn't currently support pagination (clicking "Next Page" on a profile or search). It only scrapes the initial list of videos loaded.
-* You must use the scraper in a way that respects TikTok's terms of use.
+## Links
 
-## Ethical Use and Data Practices
+- [Actor on Apify Store](https://apify.com/novi/tiktok-scraper-ultimate?fpr=7hce1m)
+- [Apify integration with n8n](https://docs.apify.com/platform/integrations/n8n)
+- [Report an issue](https://apify.com/novi/tiktok-scraper-ultimate/issues)
 
-We designed this tool to be fair and responsible.
+## License
 
-* It **does not require a login**. This means it only accesses data that is already public for everyone to see, just like a normal visitor.
-* The tool only scrapes publicly available information and does not collect sensitive personal data or anything behind a login wall.
-* Because this runs on Apify (an EU-based company), it is designed to follow EU data rules (like GDPR).
-* The scraper also runs gently to make sure it doesn't overload TikTok's servers.
-
-For more on this topic, Apify wrote a good article about the legality of web scraping: [Is web scraping legal?](https://blog.apify.com/is-web-scraping-legal?fpr=7hce1m)
-
-## Support & Updates
-
-This node wraps an actively developed Apify actor. We keep it updated to fix any bugs and make sure it keeps working as TikTok changes. It's built to be light on memory, so you can scrape a lot of data efficiently.
-
-If you run into any trouble or have questions:
-
-* **Apify Actor Issues:** File an issue under the "Issues" tab on the [Actor page](https://apify.com/novi/tiktok-scraper-ultimate?fpr=7hce1m) or ask the community on the Apify Discord server.
-* **n8n Node Issues:** Check the [n8n Community Forum](https://community.n8n.io/).
-
-## Get Started
-
-Start scraping Twitter data today!  This Actor provides a powerful, flexible, and cost-effective solution for all your
-Twitter data extraction needs.
-
-| [🎹️ Fast TikTok API](https://apify.com/novi/fast-tiktok-api?fpr=7hce1m)                                | [📹️ TikTok Trend API](https://apify.com/novi/tiktok-trend-api?fpr=7hce1m)                    | [🔍️ TikTok Search API](https://apify.com/novi/tiktok-search-api?fpr=7hce1m)             |
-|:---------------------------------------------------------------------------------------------|:-----------------------------------------------------------------------------------|:------------------------------------------------------------------------------|
-| [🧛️ TikTok User API](https://apify.com/novi/tiktok-user-api?fpr=7hce1m)                                | [🧛️ TikTok User Info API](https://apify.com/novi/tiktok-user-info-api?fpr=7hce1m)            | [#️ TikTok Hashtag API](https://apify.com/novi/tiktok-hashtag-api?fpr=7hce1m)            |
-| [🛍️ TikTok Shop API](https://apify.com/novi/tiktok-shop-scraper?fpr=7hce1m)                            | [👤️ TikTok Followers API](https://apify.com/novi/tiktok-followers-api?fpr=7hce1m)            | [⚡️ TikTok Scraper (pay-per-result)](https://apify.com/xtdata/tiktok-scraper?fpr=7hce1m) |
-| [💬 TikTok Comment API](https://apify.com/novi/tiktok-comment-api?fpr=7hce1m)                           | [🎶 TikTok Music API](https://apify.com/novi/tiktok-sound-api?fpr=7hce1m)                     | [🎶 TikTok Music Trend API](https://apify.com/novi/tiktok-music-trend-api?fpr=7hce1m)    |
-| [🎶 Tiktok Scraper Ultimate (pay-per-event)](https://apify.com/novi/tiktok-scraper-ultimate?fpr=7hce1m) | [💬 TikTok Comment API (Pay per event)](https://apify.com/novi/tiktok-comment-scraper?fpr=7hce1m) |                                                                           |
-
-
+[MIT](LICENSE.md)

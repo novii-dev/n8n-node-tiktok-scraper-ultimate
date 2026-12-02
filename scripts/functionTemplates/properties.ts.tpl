@@ -1,6 +1,6 @@
-import { IExecuteFunctions, INodeProperties } from 'n8n-workflow';
+import { IExecuteFunctions, INodeProperties, NodeOperationError } from 'n8n-workflow';
 
-// Helper functions for parameter extraction
+// <helper:getFixedCollectionParam>
 function getFixedCollectionParam(
 	context: IExecuteFunctions,
 	paramName: string,
@@ -13,11 +13,13 @@ function getFixedCollectionParam(
 
 	let result = param[optionName];
 	if (transformType === 'mapValues') {
-		result = result.map((item: any) => item.value);
+		result = result.map((item: any) => item.value).filter((value: any) => value !== '');
 	}
-	return { [paramName]: result };
+	return result.length ? { [paramName]: result } : {};
 }
 
+// </helper>
+// <helper:getJsonParam>
 function getJsonParam(context: IExecuteFunctions, paramName: string, itemIndex: number): Record<string, any> {
 	try {
 		const rawValue = context.getNodeParameter(paramName, itemIndex);
@@ -26,22 +28,31 @@ function getJsonParam(context: IExecuteFunctions, paramName: string, itemIndex: 
 		}
 		return { [paramName]: typeof rawValue === 'string' ? JSON.parse(rawValue) : rawValue };
 	} catch (error) {
-		throw new Error(`Invalid JSON in parameter "${paramName}": ${(error as Error).message}`);
+		throw new NodeOperationError(
+			context.getNode(),
+			`Invalid JSON in parameter "${paramName}": ${(error as Error).message}`,
+			{ itemIndex },
+		);
 	}
 }
 
+// </helper>
+// <helper:getOptionalParam>
 function getOptionalParam(context: IExecuteFunctions, paramName: string, itemIndex: number): Record<string, any> {
 	const value = context.getNodeParameter(paramName, itemIndex);
 	return value !== undefined && value !== null && value !== '' ? { [paramName]: value } : {};
 }
 
-export function buildActorInput(
-	context: IExecuteFunctions,
-	itemIndex: number,
-	defaultInput: Record<string, any>,
-): Record<string, any> {
+// </helper>
+// <helper:getOptionalNumberParam>
+function getOptionalNumberParam(context: IExecuteFunctions, paramName: string, itemIndex: number): Record<string, any> {
+	const value = context.getNodeParameter(paramName, itemIndex);
+	return typeof value === 'number' && value !== 0 ? { [paramName]: value } : {};
+}
+
+// </helper>
+export function buildActorInput(context: IExecuteFunctions, itemIndex: number): Record<string, any> {
 	return {
-		...defaultInput,
 {{PARAM_ASSIGNMENTS}}
 	};
 }

@@ -15,6 +15,18 @@ export interface PlaceholderValues {
     ICON_FORMAT: 'png' | 'svg' | 'fallback';
 }
 
+/** Escape a value so it can sit between single quotes in the generated TypeScript */
+function toSingleQuotedContent(value: string): string {
+	return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ');
+}
+
+function wrapPngInSvg(pngPath: string, svgPath: string): void {
+	const base64 = fs.readFileSync(pngPath).toString('base64');
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60">`
+		+ `<image width="60" height="60" href="data:image/png;base64,${base64}"/></svg>\n`;
+	fs.writeFileSync(svgPath, svg, 'utf-8');
+}
+
 /**
  * Downloads Actor icon and sets up icon files in the template directory
  * @param actor - Actor object from Apify API
@@ -71,8 +83,11 @@ async function setupActorIcon(
 			console.log('🗑️  Removed default logo.svg (using logo.png)');
 		}
 
-		console.log('✅ Created logo.png');
-		return 'png';
+		// n8n's linter requires SVG icons, so the resized PNG is embedded in an SVG wrapper
+		wrapPngInSvg(logoPath, path.join(targetDir, 'logo.svg'));
+		fs.unlinkSync(logoPath);
+		console.log('✅ Created logo.svg from the Actor icon');
+		return 'svg';
 	}
 
 	// If SVG was downloaded, rename it to logo.svg
@@ -114,7 +129,7 @@ export async function setConfig(
     const displayName = 'Apify ' + `${actor.title ? actor.title : rawNameProcessed}`
 
     const values: PlaceholderValues = {
-        PACKAGE_NAME: `${PACKAGE_NAME_PREFIX}-${rawName}`,
+        PACKAGE_NAME: process.env.PACKAGE_NAME || `${PACKAGE_NAME_PREFIX}-${rawName}`,
         CLASS_NAME: className,
         ACTOR_ID: actor.id,
         X_PLATFORM_HEADER_ID: xPlatformHeaderId,
@@ -125,7 +140,10 @@ export async function setConfig(
     };
 
     // Check for package name availability on npm registry
-    values.PACKAGE_NAME = await packageNameCheck(values.PACKAGE_NAME);
+    // An explicit PACKAGE_NAME may be one we already own on npm, so it skips the availability check
+    if (!process.env.PACKAGE_NAME) {
+        values.PACKAGE_NAME = await packageNameCheck(values.PACKAGE_NAME);
+    }
 
     // Download Actor icon
     const templateDir = path.dirname(nodeFilePath);
@@ -143,7 +161,7 @@ export async function setConfig(
     for (const [key, val] of Object.entries(values)) {
         if (key !== 'ICON_FORMAT') { // Don't replace ICON_FORMAT in files
             const regex = new RegExp(`\\$\\$${key}`, 'g');
-            nodeFile = nodeFile.replace(regex, val);
+            nodeFile = nodeFile.replace(regex, () => toSingleQuotedContent(val));
         }
     }
 

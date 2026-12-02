@@ -1,6 +1,5 @@
 import { IExecuteFunctions, INodeProperties } from 'n8n-workflow';
 
-// Helper functions for parameter extraction
 function getFixedCollectionParam(
 	context: IExecuteFunctions,
 	paramName: string,
@@ -13,22 +12,9 @@ function getFixedCollectionParam(
 
 	let result = param[optionName];
 	if (transformType === 'mapValues') {
-		result = result.map((item: any) => item.value);
+		result = result.map((item: any) => item.value).filter((value: any) => value !== '');
 	}
-	return { [paramName]: result };
-}
-
-// @ts-ignore
-function getJsonParam(context: IExecuteFunctions, paramName: string, itemIndex: number): Record<string, any> {
-	try {
-		const rawValue = context.getNodeParameter(paramName, itemIndex);
-		if (typeof rawValue === 'string' && rawValue.trim() === '') {
-			return {};
-		}
-		return { [paramName]: typeof rawValue === 'string' ? JSON.parse(rawValue) : rawValue };
-	} catch (error) {
-		throw new Error(`Invalid JSON in parameter "${paramName}": ${(error as Error).message}`);
-	}
+	return result.length ? { [paramName]: result } : {};
 }
 
 function getOptionalParam(context: IExecuteFunctions, paramName: string, itemIndex: number): Record<string, any> {
@@ -36,13 +22,13 @@ function getOptionalParam(context: IExecuteFunctions, paramName: string, itemInd
 	return value !== undefined && value !== null && value !== '' ? { [paramName]: value } : {};
 }
 
-export function buildActorInput(
-	context: IExecuteFunctions,
-	itemIndex: number,
-	defaultInput: Record<string, any>,
-): Record<string, any> {
+function getOptionalNumberParam(context: IExecuteFunctions, paramName: string, itemIndex: number): Record<string, any> {
+	const value = context.getNodeParameter(paramName, itemIndex);
+	return typeof value === 'number' && value !== 0 ? { [paramName]: value } : {};
+}
+
+export function buildActorInput(context: IExecuteFunctions, itemIndex: number): Record<string, any> {
 	return {
-		...defaultInput,
 		// Start URLs (startUrls)
 		...getFixedCollectionParam(context, 'startUrls', itemIndex, 'values', 'mapValues'),
 		// Maximum number of items on output (maxItems)
@@ -50,15 +36,57 @@ export function buildActorInput(
 		// Search Keywords (keywords)
 		...getFixedCollectionParam(context, 'keywords', itemIndex, 'values', 'mapValues'),
 		// Date Range (Only works in Search) (dateRange)
-		dateRange: context.getNodeParameter('dateRange', itemIndex),
+		...getOptionalParam(context, 'dateRange', itemIndex),
 		// Location / Region (location)
-		location: context.getNodeParameter('location', itemIndex),
+		...getOptionalParam(context, 'location', itemIndex),
 		// Sort Type (sortType)
-		sortType: context.getNodeParameter('sortType', itemIndex),
+		...getOptionalParam(context, 'sortType', itemIndex),
 		// Custom map function (customMapFunction)
 		...getOptionalParam(context, 'customMapFunction', itemIndex),
 		// Include Search Keywords (includeSearchKeywords)
 		includeSearchKeywords: context.getNodeParameter('includeSearchKeywords', itemIndex),
+		// Output format (outputFormat)
+		...getOptionalParam(context, 'outputFormat', itemIndex),
+		// Include transcript (add-on) (includeTranscript)
+		includeTranscript: context.getNodeParameter('includeTranscript', itemIndex),
+		// Transcript language (transcriptLanguage)
+		...getOptionalParam(context, 'transcriptLanguage', itemIndex),
+		// Comments per video (commentsPerPost)
+		...getOptionalNumberParam(context, 'commentsPerPost', itemIndex),
+		// Replies per comment (maxRepliesPerComment)
+		...getOptionalNumberParam(context, 'maxRepliesPerComment', itemIndex),
+		// Download videos (add-on) (downloadVideos)
+		downloadVideos: context.getNodeParameter('downloadVideos', itemIndex),
+		// Download covers (add-on) (downloadCovers)
+		downloadCovers: context.getNodeParameter('downloadCovers', itemIndex),
+		// Media key-value store name (mediaKvStoreName)
+		...getOptionalParam(context, 'mediaKvStoreName', itemIndex),
+		// Exclude pinned posts (excludePinnedPosts)
+		excludePinnedPosts: context.getNodeParameter('excludePinnedPosts', itemIndex),
+		// Published after (oldestPostDateUnified)
+		...getOptionalParam(context, 'oldestPostDateUnified', itemIndex),
+		// Published before (newestPostDate)
+		...getOptionalParam(context, 'newestPostDate', itemIndex),
+		// Minimum likes (leastDiggs)
+		...getOptionalNumberParam(context, 'leastDiggs', itemIndex),
+		// Maximum likes (mostDiggs)
+		...getOptionalNumberParam(context, 'mostDiggs', itemIndex),
+		// Only AI-generated (onlyAiGenerated)
+		onlyAiGenerated: context.getNodeParameter('onlyAiGenerated', itemIndex),
+		// Max scanned items (maxScanItems)
+		...getOptionalNumberParam(context, 'maxScanItems', itemIndex),
+		// Search type (searchType)
+		...getOptionalParam(context, 'searchType', itemIndex),
+		// Follower range (followerRange)
+		...getOptionalParam(context, 'followerRange', itemIndex),
+		// Profile type (profileType)
+		...getOptionalParam(context, 'profileType', itemIndex),
+		// Search field (searchField)
+		...getOptionalParam(context, 'searchField', itemIndex),
+		// Include error items (includeErrorItems)
+		includeErrorItems: context.getNodeParameter('includeErrorItems', itemIndex),
+		// Proxy URL (proxyUrl)
+		...getOptionalParam(context, 'proxyUrl', itemIndex),
 	};
 }
 
@@ -86,7 +114,7 @@ export const actorProperties: INodeProperties[] = [
   {
     "displayName": "Start URLs",
     "name": "startUrls",
-    "description": "Paste the TikTok URLs, and get the results immediately. Video, User, Search, Tag, Music are supported.",
+    "description": "Paste the TikTok URLs, and get the results immediately. Video, User, Search, User search, Tag, Music and Place are supported.",
     "required": false,
     "default": {},
     "type": "fixedCollection",
@@ -102,7 +130,8 @@ export const actorProperties: INodeProperties[] = [
             "displayName": "Value",
             "name": "value",
             "type": "string",
-            "default": ""
+            "default": "",
+            "placeholder": "https://www.tiktok.com/@billieeilish/video/7050551461734042926"
           }
         ]
       }
@@ -111,9 +140,9 @@ export const actorProperties: INodeProperties[] = [
   {
     "displayName": "Maximum number of items on output",
     "name": "maxItems",
-    "description": "Maximum number of items that you want as output.",
+    "description": "Maximum number of items that you want as output. Min: 20. Default: 200",
     "required": false,
-    "default": 0,
+    "default": 20,
     "type": "number",
     "typeOptions": {}
   },
@@ -136,7 +165,8 @@ export const actorProperties: INodeProperties[] = [
             "displayName": "Value",
             "name": "value",
             "type": "string",
-            "default": ""
+            "default": "",
+            "placeholder": "Artificial Intelligence"
           }
         ]
       }
@@ -1217,7 +1247,8 @@ export const actorProperties: INodeProperties[] = [
     "name": "customMapFunction",
     "description": "Function that takes each of the objects as argument and returns data that will be mapped by the function itself. This function is not intended for filtering, please don't use it for filtering purposes or you will get banned automatically.",
     "required": false,
-    "default": "(object) => { return {...object} }",
+    "default": "",
+    "placeholder": "(object) => { return {...object} }",
     "type": "string",
     "typeOptions": {
       "rows": 5
@@ -1226,10 +1257,261 @@ export const actorProperties: INodeProperties[] = [
   {
     "displayName": "Include Search Keywords",
     "name": "includeSearchKeywords",
-    "description": "If selected, a field will be added to each tweets about the search keyword that was used to find it.",
+    "description": "If selected, a field will be added to each video with the search keyword that was used to find it.",
     "required": false,
     "default": false,
     "type": "boolean"
+  },
+  {
+    "displayName": "Output format",
+    "name": "outputFormat",
+    "description": "raw: full TikTok object. clean: flat object with computed metrics (engagement rate, views per hour, save-to-like ratio). ai: smallest, made for LLMs. customMapFunction receives the formatted item.",
+    "required": false,
+    "default": "raw",
+    "type": "options",
+    "options": [
+      {
+        "name": "Raw",
+        "value": "raw"
+      },
+      {
+        "name": "Clean",
+        "value": "clean"
+      },
+      {
+        "name": "AI (compact)",
+        "value": "ai"
+      }
+    ]
+  },
+  {
+    "displayName": "Include transcript (add-on)",
+    "name": "includeTranscript",
+    "description": "Adds transcriptText, transcriptLanguage and transcriptSegments from the native TikTok captions. Charged only for videos that have captions.",
+    "required": false,
+    "default": false,
+    "type": "boolean"
+  },
+  {
+    "displayName": "Transcript language",
+    "name": "transcriptLanguage",
+    "description": "Preferred caption language code, e.g. en. Falls back to the original captions.",
+    "required": false,
+    "default": "",
+    "type": "string"
+  },
+  {
+    "displayName": "Comments per video",
+    "name": "commentsPerPost",
+    "description": "Adds a comments array to each video. Every comment and reply is charged as one result.",
+    "required": false,
+    "default": 0,
+    "type": "number",
+    "typeOptions": {
+      "minValue": 0,
+      "maxValue": 500
+    }
+  },
+  {
+    "displayName": "Replies per comment",
+    "name": "maxRepliesPerComment",
+    "description": "Adds replies to each comment. Needs commentsPerPost.",
+    "required": false,
+    "default": 0,
+    "type": "number",
+    "typeOptions": {
+      "minValue": 0,
+      "maxValue": 50
+    }
+  },
+  {
+    "displayName": "Download videos (add-on)",
+    "name": "downloadVideos",
+    "description": "Saves the MP4 without watermark to a key-value store and adds its URL to media.videoUrl.",
+    "required": false,
+    "default": false,
+    "type": "boolean"
+  },
+  {
+    "displayName": "Download covers (add-on)",
+    "name": "downloadCovers",
+    "description": "Saves the cover image to a key-value store and adds its URL to media.coverUrl.",
+    "required": false,
+    "default": false,
+    "type": "boolean"
+  },
+  {
+    "displayName": "Media key-value store name",
+    "name": "mediaKvStoreName",
+    "description": "Named key-value store for downloaded files. Empty: the default store of the run, which Apify deletes after the retention period.",
+    "required": false,
+    "default": "",
+    "type": "string"
+  },
+  {
+    "displayName": "Exclude pinned posts",
+    "name": "excludePinnedPosts",
+    "description": "Skip pinned posts on profiles.",
+    "required": false,
+    "default": false,
+    "type": "boolean"
+  },
+  {
+    "displayName": "Published after",
+    "name": "oldestPostDateUnified",
+    "description": "YYYY-MM-DD, ISO date-time, or a number of days (1 = today, UTC).",
+    "required": false,
+    "default": "",
+    "type": "string"
+  },
+  {
+    "displayName": "Published before",
+    "name": "newestPostDate",
+    "description": "YYYY-MM-DD (inclusive, UTC), ISO date-time, or a number of days.",
+    "required": false,
+    "default": "",
+    "type": "string"
+  },
+  {
+    "displayName": "Minimum likes",
+    "name": "leastDiggs",
+    "description": "Keep videos with at least this many likes.",
+    "required": false,
+    "default": 0,
+    "type": "number",
+    "typeOptions": {
+      "minValue": 0
+    }
+  },
+  {
+    "displayName": "Maximum likes",
+    "name": "mostDiggs",
+    "description": "Keep videos with fewer likes than this number.",
+    "required": false,
+    "default": 0,
+    "type": "number",
+    "typeOptions": {
+      "minValue": 0
+    }
+  },
+  {
+    "displayName": "Only AI-generated",
+    "name": "onlyAiGenerated",
+    "description": "Keep videos labeled by TikTok as AI-generated.",
+    "required": false,
+    "default": false,
+    "type": "boolean"
+  },
+  {
+    "displayName": "Max scanned items",
+    "name": "maxScanItems",
+    "description": "With filters, stop after scanning this many items per URL or keyword. Default: 5 x maxItems, at least 300.",
+    "required": false,
+    "default": 0,
+    "type": "number",
+    "typeOptions": {
+      "minValue": 1
+    }
+  },
+  {
+    "displayName": "Search type",
+    "name": "searchType",
+    "description": "What the keywords search for.",
+    "required": false,
+    "default": "",
+    "type": "options",
+    "options": [
+      {
+        "name": "Videos",
+        "value": "video"
+      },
+      {
+        "name": "Users",
+        "value": "user"
+      }
+    ]
+  },
+  {
+    "displayName": "Follower range",
+    "name": "followerRange",
+    "description": "User search only.",
+    "required": false,
+    "default": "DEFAULT",
+    "type": "options",
+    "options": [
+      {
+        "name": "Default",
+        "value": "DEFAULT"
+      },
+      {
+        "name": "0 - 1K",
+        "value": "TO_1K"
+      },
+      {
+        "name": "1K - 10K",
+        "value": "TO_10K"
+      },
+      {
+        "name": "10K - 100K",
+        "value": "TO_100K"
+      },
+      {
+        "name": "Over 100K",
+        "value": "OVER_100K"
+      }
+    ]
+  },
+  {
+    "displayName": "Profile type",
+    "name": "profileType",
+    "description": "User search only.",
+    "required": false,
+    "default": "DEFAULT",
+    "type": "options",
+    "options": [
+      {
+        "name": "Default",
+        "value": "DEFAULT"
+      },
+      {
+        "name": "Verified",
+        "value": "VERIFIED"
+      }
+    ]
+  },
+  {
+    "displayName": "Search field",
+    "name": "searchField",
+    "description": "User search only.",
+    "required": false,
+    "default": "DEFAULT",
+    "type": "options",
+    "options": [
+      {
+        "name": "Default",
+        "value": "DEFAULT"
+      },
+      {
+        "name": "Username",
+        "value": "USERNAME"
+      }
+    ]
+  },
+  {
+    "displayName": "Include error items",
+    "name": "includeErrorItems",
+    "description": "Also push failed inputs to the dataset as { isError, errorCode, errorMessage, inputType, input }. Not charged. They are always saved in the ERRORS record.",
+    "required": false,
+    "default": false,
+    "type": "boolean"
+  },
+  {
+    "displayName": "Proxy URL",
+    "name": "proxyUrl",
+    "description": "Optional. Use it when TikTok only shows content to visitors from a specific country (e.g. trending videos from the home page URL for some regions, or region-restricted videos). Format: http://username:password@host:port (http, https, socks4 or socks5). Supported providers: Bright Data, Oxylabs, Decodo (Smartproxy), IPRoyal, Webshare, SOAX. Set the proxy country to match the target region.",
+    "required": false,
+    "default": "",
+    "type": "string"
   }
 ];
 

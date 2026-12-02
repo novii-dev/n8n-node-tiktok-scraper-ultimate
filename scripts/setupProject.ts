@@ -42,7 +42,7 @@ function askForActorId(): Promise<string> {
 
 export async function setupProject() {
     // Ask user for ACTOR_ID
-    const actorId = await askForActorId();
+    const actorId = process.env.ACTOR_ID || await askForActorId();
 
     if (!actorId) {
         throw new Error('❌ ACTOR_ID is required.');

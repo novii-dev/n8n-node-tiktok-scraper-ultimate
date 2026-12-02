@@ -1,8 +1,8 @@
 import {
 	NodeApiError,
 	NodeOperationError,
-	sleep,
 	type IExecuteFunctions,
+	type INodeExecutionData,
 	type IHookFunctions,
 	type ILoadOptionsFunctions,
 	type IHttpRequestOptions,
@@ -53,34 +53,27 @@ export async function apiRequest(
 		delete options.body;
 	}
 
+	const authenticationMethod = this.getNodeParameter('authentication', 0) as string;
 	try {
-		const authenticationMethod = this.getNodeParameter('authentication', 0) as string;
+		await this.getCredentials(authenticationMethod);
+	} catch {
+		throw new NodeOperationError(
+			this.getNode(),
+			`No valid credentials found for ${authenticationMethod}. Please configure them first.`,
+		);
+	}
 
-		try {
-			await this.getCredentials(authenticationMethod);
-		} catch {
-			throw new NodeOperationError(
-				this.getNode(),
-				`No valid credentials found for ${authenticationMethod}. Please configure them first.`,
-			);
-		}
-
+	try {
 		return await this.helpers.httpRequestWithAuthentication.call(
 			this,
 			authenticationMethod,
 			options,
 		);
 	} catch (error) {
-		if (error instanceof NodeApiError) throw error;
-
-		if (error.response?.body) {
-			throw new NodeApiError(this.getNode(), error, {
-				message: error.response.body,
-				description: error.message,
-			});
-		}
-
-		throw new NodeApiError(this.getNode(), error);
+		const apifyMessage = error.response?.body?.error?.message;
+		throw new NodeApiError(this.getNode(), error, {
+			...(apifyMessage ? { message: apifyMessage, description: error.message } : {}),
+		});
 	}
 }
 
@@ -92,50 +85,42 @@ export function isUsedAsAiTool(nodeType: string): boolean {
 	return parts[parts.length - 1] === `${ClassNameCamel}Tool`;
 }
 
+const TERMINAL_RUN_STATUSES = ['SUCCEEDED', 'FAILED', 'TIMED-OUT', 'ABORTED'];
+const WAIT_FOR_FINISH_SECS = 60;
+
 /**
- * Poll the Apify run until completion
+ * Wait for the Apify run to finish, using the API's long polling (up to 60 s per request)
  */
 export async function pollRunStatus(
 	this: IHookFunctions | IExecuteFunctions | ILoadOptionsFunctions,
 	runId: string,
 ): Promise<any> {
-	let lastRunData: any;
 	while (true) {
+		let run: any;
 		try {
 			const pollResult = await apiRequest.call(this, {
 				method: 'GET',
 				uri: `/v2/actor-runs/${runId}`,
+				qs: { waitForFinish: WAIT_FOR_FINISH_SECS },
 			});
-
-			const status = pollResult?.data?.status;
-			lastRunData = pollResult?.data;
-			if (['SUCCEEDED', 'FAILED', 'TIMED-OUT', 'ABORTED'].includes(status)) break;
+			run = pollResult?.data;
 		} catch (err) {
 			throw new NodeApiError(this.getNode(), {
 				message: `Error polling run status: ${err}`,
 			});
 		}
-		await sleep(1000);
+		if (TERMINAL_RUN_STATUSES.includes(run?.status)) return run;
 	}
-	return lastRunData;
 }
 
 /**
- * Fetch dataset results and optionally trim to markdown for AI tool usage
+ * Fetch the run's dataset items as n8n items
  */
-export async function getResults(this: IExecuteFunctions, datasetId: string): Promise<any> {
+export async function getResults(this: IExecuteFunctions, datasetId: string): Promise<INodeExecutionData[]> {
 	const results = await apiRequest.call(this, {
 		method: 'GET',
 		uri: `/v2/datasets/${datasetId}/items`,
+		qs: { clean: true },
 	});
-
-	// SNIPPET 5: AI Agent tool usage optimizations
-	// It might be beneficial to remove fields like run info etc. This helps with the context limits of LLM's
-	// EXAMPLE BELOW: Leaves only relevant markdown result reducing total context usage
-	if (isUsedAsAiTool(this.getNode().type)) {
-		// results = results.map((item: any) => ({ markdown: item.markdown }));
-	}
-
 	return this.helpers.returnJsonArray(results);
 }
-

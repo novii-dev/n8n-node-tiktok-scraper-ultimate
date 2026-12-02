@@ -1,14 +1,16 @@
 {
 	"name": "n8n-nodes-tiktok-scraper-ultimate",
-	"version": "0.5.3",
-	"description": "This is a TikTok scraper that helps you extract video data. You can give it a list of TikTok URLs (like videos, user profiles, or hashtags) or just a list of keywords to search for.\n\nOne of the best features is that you get direct video URLs without the watermark.",
+	"version": "0.6.0",
+	"description": "Scrape TikTok profiles, videos, and hashtags to extract key data. Use search queries or direct URLs to gather post details, shares, hearts, followers, music data, and user info.",
 	"keywords": [
 		"n8n-community-node-package",
 		"n8n-nodes",
 		"n8n",
-    "n8n-tiktok",
-    "tiktok-scraper",
-    "tiktok-search"
+		"apify",
+		"scraper",
+		"tiktok",
+		"tiktok-scraper",
+		"tiktok-api"
 	],
 	"license": "MIT",
 	"author": {
@@ -60,5 +62,6 @@
 		"sharp": "^0.34.2",
 		"ts-jest": "^29.3.2",
 		"typescript": "5.9.2"
-	}
+	},
+	"homepage": "https://apify.com/novi/tiktok-scraper-ultimate?fpr=7hce1m"
 }

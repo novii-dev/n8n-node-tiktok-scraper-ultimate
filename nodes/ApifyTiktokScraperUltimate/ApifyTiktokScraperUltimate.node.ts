@@ -3,7 +3,8 @@ import {
 	INodeExecutionData,
 	INodeType,
 	INodeTypeDescription,
-	NodeConnectionType,
+	NodeConnectionTypes,
+	NodeOperationError,
 } from 'n8n-workflow';
 import { properties } from './ApifyTiktokScraperUltimate.properties';
 import { runActor } from './helpers/executeActor';
@@ -18,7 +19,7 @@ export const ClassNameCamel = CLASS_NAME.charAt(0).toLowerCase() + CLASS_NAME.sl
 export const X_PLATFORM_HEADER_ID = 'n8n' as string;
 export const X_PLATFORM_APP_HEADER_ID = 'tiktok-scraper-ultimate-app' as string;
 
-export const DISPLAY_NAME = 'Apify TikTok Scraper Ultimate (pay-per-event)' as string;
+export const DISPLAY_NAME = 'Apify Ultimate TikTok Scraper (no-limit)' as string;
 export const DESCRIPTION = 'Scrape TikTok profiles, videos, and hashtags to extract key data. Use search queries or direct URLs to gather post details, shares, hearts, followers, music data, and user info.' as string;
 
 export class ApifyTiktokScraperUltimate implements INodeType {
@@ -27,7 +28,7 @@ export class ApifyTiktokScraperUltimate implements INodeType {
 		name: ClassNameCamel,
 
 		// SNIPPET 2: Adjust the icon of your app
-		icon: 'file:logo.png',
+		icon: { light: 'file:logo.svg', dark: 'file:logo.svg' },
 		group: ['transform'],
 		// Mismatched version and defaultVersion as a minor hack to hide "Custom API Call" resource
 		version: [1],
@@ -41,8 +42,8 @@ export class ApifyTiktokScraperUltimate implements INodeType {
 		defaults: {
 			name: DISPLAY_NAME,
 		},
-		inputs: [NodeConnectionType.Main],
-		outputs: [NodeConnectionType.Main],
+		inputs: [NodeConnectionTypes.Main],
+		outputs: [NodeConnectionTypes.Main],
 		usableAsTool: true,
 		credentials: [
 			{
@@ -83,11 +84,7 @@ export class ApifyTiktokScraperUltimate implements INodeType {
 					pairedItem: { item: i },
 				});
 
-				if (Array.isArray(data)) {
-					returnData.push(...data.map(addPairedItem));
-				} else {
-					returnData.push(addPairedItem(data));
-				}
+				returnData.push(...data.map(addPairedItem));
 			} catch (error) {
 				if (this.continueOnFail()) {
 					returnData.push({
@@ -96,7 +93,7 @@ export class ApifyTiktokScraperUltimate implements INodeType {
 					});
 					continue;
 				}
-				throw error;
+				throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
 			}
 		}
 
