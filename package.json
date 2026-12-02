@@ -67,7 +67,7 @@
 	"homepage": "https://apify.com/novi/tiktok-scraper-ultimate?fpr=7hce1m",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/novii-dev/n8n-node-tiktok-scraper-ultimate.git"
+		"url": "git+https://github.com/novii-dev/n8n-node-tiktok-scraper-ultimate.git"
 	},
 	"bugs": {
 		"url": "https://apify.com/novi/tiktok-scraper-ultimate/issues"
